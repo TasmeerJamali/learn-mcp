@@ -4,7 +4,7 @@
 
 **Done when:** a person adds the `/mcp` URL in Claude and in ChatGPT, signs up or in on the server's own page, picks a company if they belong to more than one, approves, and from then on sees and changes only their own notes in that company; `list_company_members` gives an admin the member list and a member a 403.
 
-**Defence video:** (add the link after recording)
+**Defence video:** https://youtu.be/sIHuinM9GxM (unlisted, 4:55)
 
 ## What I built (rewrite in your own words before you commit)
 
