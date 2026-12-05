@@ -1,0 +1,8 @@
+{
+  // Used only by scripts/embed.ts and the retrieval eval: a Workers AI binding
+  // reached through Wrangler's own sign-in, so the scripts need no API token.
+  "name": "learn-mcp-step-08-scripts",
+  "main": "../src/index.ts",
+  "compatibility_date": "2026-12-04",
+  "ai": { "binding": "AI", "remote": true }
+}
