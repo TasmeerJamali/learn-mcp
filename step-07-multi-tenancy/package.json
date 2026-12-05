@@ -1,0 +1,43 @@
+{
+  "name": "learn-mcp-step-07",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Step 07: the Stockroom sales server, multi-tenant: shared tier with row-level security, dedicated databases, settings and members.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "wrangler types && tsc",
+    "test": "vitest run",
+    "auth:migration": "node scripts/generate-auth-migration.ts",
+    "db:migrate": "node --env-file-if-exists=.env scripts/migrate.ts",
+    "db:check-roles": "node --env-file-if-exists=.env scripts/check-roles.ts",
+    "db:app-password": "node --env-file-if-exists=.env scripts/set-app-password.ts",
+    "db:anomalies": "node --env-file-if-exists=.env scripts/show-anomalies.ts",
+    "db:seed": "node --env-file-if-exists=.env scripts/seed-company.ts",
+    "db:generate-flat-sales": "node db/tools/generate-flat-sales.ts",
+    "db:migrate-all": "node --env-file-if-exists=.env scripts/migrate-all.ts",
+    "tenant:set-tier": "node scripts/set-tier.ts"
+  },
+  "dependencies": {
+    "@better-auth/cimd": "1.7.29",
+    "@better-auth/core": "1.7.29",
+    "@better-auth/mcp": "1.7.29",
+    "@better-auth/oauth-provider": "1.7.29",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "0.34.1",
+    "better-auth": "1.7.29",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.1",
+    "@modelcontextprotocol/client": "2.4.0",
+    "@types/node": "24.19.4",
+    "@types/pg": "8.23.1",
+    "embedded-postgres": "17.12.0-beta.19",
+    "typescript": "7.0.2",
+    "vitest": "4.1.12",
+    "wrangler": "4.169.1"
+  }
+}

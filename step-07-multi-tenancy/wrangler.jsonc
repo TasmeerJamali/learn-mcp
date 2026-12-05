@@ -1,0 +1,50 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // One Worker per step, so earlier steps stay live while they are graded.
+  "name": "learn-mcp-step-07",
+  "main": "src/index.ts",
+  // The newest date the Workers runtime supports when this step was created
+  // (Dec 5, 2026 UTC: the local runtime's newest date is Dec 4, and a date in
+  // its future won't start). Node.js compatibility is on by default for dates
+  // from 2026-08-04, which the pg driver needs.
+  "compatibility_date": "2026-12-04",
+  // Better Auth's data: users, sessions, companies, members, invitations, OAuth
+  // clients, signing keys, and the tenants table (each company's tier and
+  // database). This step's own database, created with
+  // `npx wrangler d1 create learn-mcp-step-07-auth --location enam`; apply
+  // migrations/ with `npx wrangler d1 migrations apply AUTH_DB --remote`.
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-07-auth",
+      "database_id": "7cf606c3-7827-4910-b0c2-a6acacf64e57",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // The Worker reaches Neon only through Hyperdrive, as stockroom_app (the
+  // least-privilege role from db/migrations/0005), with query caching OFF, and
+  // holds no connection string. One config per tenant database:
+  //   HYPERDRIVE             the shared database (neondb on the step-07 branch):
+  //                          every shared-tier company, kept apart by row-level security
+  //   HYPERDRIVE_ENTERPRISE  a dedicated database (stockroom_enterprise) for the
+  //                          enterprise company that the tenants table routes there
+  // Locally, `wrangler dev` uses CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_<BINDING> from .env.
+  "hyperdrive": [
+    { "binding": "HYPERDRIVE", "id": "d9d2aac184e946b0a60822d5d80ce7df" },
+    { "binding": "HYPERDRIVE_ENTERPRISE", "id": "660308800fd143c3a0b84dff7ebc0358" }
+  ],
+  // Per-company cache (settings), every key built with tenantKey():
+  // org:<orgId>:settings. Created with `npx wrangler kv namespace create learn-mcp-step-07-cache`.
+  "kv_namespaces": [{ "binding": "CACHE", "id": "8b5746fdb06241c994b1f81858f3a07f" }],
+  // The Worker's public URL: the OAuth issuer, and the base of the /mcp resource
+  // that tokens are issued for. Local runs use .dev.vars instead.
+  // BETTER_AUTH_SECRET is a Wrangler secret, never a var.
+  "vars": {
+    "BETTER_AUTH_URL": "https://learn-mcp-step-07.tasmeerjamali.workers.dev"
+  },
+  // Run the Worker near its databases (D1 in eastern North America, Neon in
+  // us-east-1) rather than near the caller.
+  "placement": { "mode": "smart" },
+  // Logs (error codes and tenant ids, never rows or SQL) in the dashboard.
+  "observability": { "enabled": true }
+}
