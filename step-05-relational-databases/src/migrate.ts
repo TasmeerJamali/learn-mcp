@@ -35,8 +35,13 @@ const NAME_PATTERN = /^(\d{4})_[a-z0-9_]+\.sql$/;
 /** Any number works as long as every runner uses the same one. */
 const LOCK_KEY = 5_005_005;
 
+/**
+ * The checksum of a migration's text. Line endings are made the same first:
+ * git on Windows can check a file out with \r\n instead of \n, and that isn't
+ * an edit, so it mustn't stop the runner.
+ */
 async function sha256(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text.replace(/\r\n/g, "\n")));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 

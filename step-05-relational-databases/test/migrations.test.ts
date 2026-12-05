@@ -118,6 +118,14 @@ describe("the migration runner", () => {
     await expect(withDb((db) => applyMigrations(db, edited))).rejects.toThrow(/0002_first_normal_form.sql changed after it was applied/);
   });
 
+  it("treats a file checked out with Windows line endings (CRLF) as unchanged", async () => {
+    // Git on Windows (core.autocrlf) can check the same files out with \r\n line endings.
+    const crlf = files.map((f) => ({ ...f, sql: f.sql.replace(/\r?\n/g, "\r\n") }));
+    expect(crlf[0]!.sql).toContain("\r\n");
+    const result = await withDb((db) => applyMigrations(db, crlf));
+    expect(result).toEqual({ applied: [], alreadyApplied: files.map((f) => f.name) });
+  });
+
   it("stops when an applied migration's file is missing", async () => {
     await expect(withDb((db) => applyMigrations(db, files.slice(0, 3)))).rejects.toThrow(/0004_third_normal_form.sql was applied .* missing/);
   });

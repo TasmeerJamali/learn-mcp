@@ -209,8 +209,8 @@ npm run deploy
 ## What I checked
 
 - `npm run typecheck`: exit 0.
-- `npm test`: 97 of 97 tests pass, exit 0, against a real Postgres 17 that the test run starts for itself (`embedded-postgres`, random port and password, temporary folder, removed afterwards). A mock couldn't catch a wrong SQL statement or a missing constraint. Expected answers are worked out a second way, in plain TypeScript from the raw spreadsheet rows, so a wrong query can't agree with itself.
-- The migrations apply to an empty database from nothing, revenue is identical in 1NF, 2NF and 3NF, running them twice applies nothing, an edited or missing applied migration stops the runner, a failing migration rolls back completely, and two runs at once apply each file exactly once.
+- `npm test`: 98 of 98 tests pass, exit 0, against a real Postgres 17 that the test run starts for itself (`embedded-postgres`, random port and password, temporary folder, removed afterwards). A mock couldn't catch a wrong SQL statement or a missing constraint. Expected answers are worked out a second way, in plain TypeScript from the raw spreadsheet rows, so a wrong query can't agree with itself.
+- The migrations apply to an empty database from nothing, revenue is identical in 1NF, 2NF and 3NF, running them twice applies nothing, an edited or missing applied migration stops the runner (the same file checked out with Windows line endings doesn't), a failing migration rolls back completely, and two runs at once apply each file exactly once.
 - Isolation: two seeded companies plus one with no data; every question, comparison and count stays inside its own company, an `org_id` slipped in as an extra argument is ignored, and the database refuses a row that points at another company's row.
 - Live: the deployed Worker on the `step-05` branch, checked with the probe and a scripted sign-up and tool calls (above).
 - Mutation run (`.loop/mutate.cjs`, local only, Dec 5, 2026): fourteen deliberate bugs, planted one at a time, each run against the tests that should notice, then removed. **All fourteen were caught:**
