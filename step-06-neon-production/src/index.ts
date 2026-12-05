@@ -1,0 +1,514 @@
+/**
+ * Step 06: Stockroom's sales data, production-ready: Hyperdrive, writes and row-level security.
+ *
+ * - /mcp needs an access token issued by this Worker's own OAuth server
+ *   (Better Auth on D1, src/auth.ts). Without a valid one it answers 401 with a
+ *   pointer to its protected-resource metadata, which is how Claude and
+ *   ChatGPT find where to sign the user in.
+ * - Each request gets a fresh McpServer built for one caller: the user and the
+ *   company come from the verified token, the role from D1 (src/identity.ts).
+ * - Every tool reaches Postgres through forTenant (src/db.ts): one transaction
+ *   for the caller's company, through Hyperdrive, as the least-privilege
+ *   stockroom_app role, with row-level security on every table as a second guard
+ *   behind the org_id filter in each fixed query (src/sales.ts, src/orders.ts).
+ *   The model never sends SQL.
+ * - /api/auth/* and /.well-known/* are Better Auth's endpoints; /sign-in,
+ *   /select-company and /consent are the pages people see while connecting.
+ */
+import { requireMcpAuth } from "@better-auth/mcp";
+import { McpServer, type AuthInfo } from "@modelcontextprotocol/server";
+import { createMcpHandler } from "agents/mcp/server";
+import { env } from "cloudflare:workers";
+import { z } from "zod";
+import { AUTH_BASE_PATH, createAuth, MCP_PATH, readAuthSettings, type Auth } from "./auth";
+import { DatabaseError, forTenant, InputError, type Query, type TransactionOptions } from "./db";
+import { identityFor, listCompanyMembers, type Identity } from "./identity";
+import { createOrder, listOrders, salesSummary, SUMMARY_GROUPS } from "./orders";
+import { assetResponse, isPagePath, pageResponse } from "./pages";
+import {
+  answerAsText,
+  answerQuestion,
+  compareDesigns,
+  COMPARISON_NAMES,
+  COMPARISONS,
+  comparisonAsText,
+  describeSchema,
+  QUESTION_NAMES,
+  QUESTIONS,
+  schemaAsText,
+} from "./sales";
+import { SALES_ER_DIAGRAM } from "./schema-diagram";
+
+const SERVER_INFO = { name: "stockroom-sales", version: "6.0.0" };
+
+/** A tool error the model can act on: what went wrong and what to do next. */
+const toolError = (text: string) => ({ isError: true, content: [{ type: "text" as const, text }] });
+
+/**
+ * Runs one tool call's queries as one transaction for the caller's company
+ * (forTenant). A mistake in the input becomes a tool error that says how to fix
+ * it; a database problem becomes one that says to try again. Neither ever
+ * carries the database's own error text, which can quote rows.
+ */
+async function withSales<T>(
+  caller: Identity,
+  work: (query: Query) => Promise<T>,
+  options: TransactionOptions = { readOnly: true },
+): Promise<{ ok: true; value: T } | { ok: false; error: ReturnType<typeof toolError> }> {
+  try {
+    return { ok: true, value: await forTenant({ orgId: caller.orgId }, work, options) };
+  } catch (error) {
+    if (error instanceof InputError || error instanceof DatabaseError) return { ok: false, error: toolError(error.message) };
+    console.error("sales tool failed", error instanceof Error ? error.name : typeof error);
+    return { ok: false, error: toolError("Something went wrong on the server, so nothing was changed. Try again in a moment.") };
+  }
+}
+
+/** YYYY-MM-DD, and a real day (no 2026-02-30). */
+const day = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use the form YYYY-MM-DD, for example 2026-11-30.")
+  .refine((value) => {
+    const date = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  }, "That day doesn't exist.");
+
+const value = z.union([z.string(), z.number(), z.null()]);
+const rows = z.array(z.record(z.string(), value));
+
+const questionList = QUESTION_NAMES.map((name) => `${name} (${QUESTIONS[name].summary})`).join("; ");
+const comparisonList = COMPARISON_NAMES.map((name) => `${name} (${COMPARISONS[name]})`).join("; ");
+
+/**
+ * Builds a server for one caller. Every tool, resource and prompt below closes
+ * over `caller`, so there is no way for a request to reach another company's
+ * data, and no tool takes a user, company or role as an argument.
+ */
+export function createServer(caller: Identity): McpServer {
+  const server = new McpServer(SERVER_INFO);
+  const readOnlyTool = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+
+  server.registerTool(
+    "describe_schema",
+    {
+      title: "Describe the sales database",
+      description:
+        "Explains how your company's sales data is organized: the tables (customers, categories, products, orders, " +
+        "order_items, and staging.flat_sales, the spreadsheet the data was imported from), their columns, primary and " +
+        "foreign keys, unique and check constraints, how many rows your company has in each, and the dates your sales " +
+        "history covers. Use it to explain the design, or to see which period has data before answering a question. " +
+        "It returns the structure only, no rows of data.",
+      inputSchema: z.object({}),
+      outputSchema: z.object({
+        tables: z.array(
+          z.object({
+            table: z.string(),
+            purpose: z.string(),
+            rowsInYourCompany: z.number(),
+            columns: z.array(z.object({ name: z.string(), type: z.string(), required: z.boolean() })),
+            primaryKey: z.string(),
+            foreignKeys: z.array(z.string()),
+            unique: z.array(z.string()),
+            checks: z.array(z.string()),
+          }),
+        ),
+        salesHistory: z.object({ firstOrder: z.string().nullable(), lastOrder: z.string().nullable(), orders: z.number() }),
+      }),
+      annotations: readOnlyTool,
+    },
+    async () => {
+      const result = await withSales(caller, (query) => describeSchema(query, caller.orgId));
+      if (!result.ok) return result.error;
+      return { content: [{ type: "text", text: schemaAsText(result.value) }], structuredContent: { ...result.value } };
+    },
+  );
+
+  server.registerTool(
+    "answer_business_question",
+    {
+      title: "Answer a sales question",
+      description:
+        "Answers one of ten fixed questions about your company's sales, from its normalized tables: " +
+        `${questionList}. ` +
+        "To limit the period, give from and to as YYYY-MM-DD (both days included), for example the first and last day " +
+        "of last month; leave both out to use all of your sales history (describe_schema shows which dates have data). " +
+        "limit sets how many rows the ranked questions return. Amounts are in your company's currency. It can only " +
+        "answer these questions; for anything else, use the closest one and say what it doesn't cover.",
+      inputSchema: z.object({
+        question: z.enum(QUESTION_NAMES).describe("Which question to answer."),
+        from: day.optional().describe("First day of the period, YYYY-MM-DD. Leave out to start at the first sale."),
+        to: day.optional().describe("Last day of the period, YYYY-MM-DD, included. Leave out to end at the latest sale."),
+        limit: z.number().int().min(1).max(50).default(10).describe("Rows for ranked questions (top products, best customers...), 1 to 50. Defaults to 10."),
+      }),
+      outputSchema: z.object({
+        question: z.string(),
+        title: z.string(),
+        period: z.object({ from: z.string().nullable(), to: z.string().nullable() }),
+        rows,
+      }),
+      annotations: readOnlyTool,
+    },
+    async ({ question, from, to, limit }) => {
+      if (from && to && from > to) {
+        return toolError(`The period starts (${from}) after it ends (${to}). Swap them, or check the dates.`);
+      }
+      const result = await withSales(caller, (query) => answerQuestion(query, caller.orgId, { question, from, to, limit }));
+      if (!result.ok) return result.error;
+      return { content: [{ type: "text", text: answerAsText(result.value) }], structuredContent: { ...result.value } };
+    },
+  );
+
+  server.registerTool(
+    "compare_designs",
+    {
+      title: "Compare the spreadsheet with the normalized design",
+      description:
+        "Shows why the sales data was normalized: runs the same question against the original flat spreadsheet " +
+        "(staging.flat_sales) and the normalized tables, and lists every difference with the anomaly behind it, such " +
+        "as a customer stored with two cities, a category spelled two ways, or a cell holding two products. Use it when " +
+        "someone asks why the old spreadsheet gave odd or different answers, or why the database is designed this way. " +
+        `Comparisons: ${comparisonList}.`,
+      inputSchema: z.object({
+        comparison: z.enum(COMPARISON_NAMES).describe("Which comparison to run."),
+      }),
+      outputSchema: z.object({
+        comparison: z.string(),
+        flat: rows,
+        normalized: rows,
+        findings: z.array(z.string()),
+      }),
+      annotations: readOnlyTool,
+    },
+    async ({ comparison }) => {
+      const result = await withSales(caller, (query) => compareDesigns(query, caller.orgId, comparison));
+      if (!result.ok) return result.error;
+      return { content: [{ type: "text", text: comparisonAsText(result.value) }], structuredContent: { ...result.value } };
+    },
+  );
+
+  server.registerTool(
+    "list_orders",
+    {
+      title: "List orders",
+      description:
+        "Lists your company's orders, newest first, one page at a time: each order's number, date, customer, city, " +
+        "number of lines, units and total. Filter by period (from and to, YYYY-MM-DD, both days included), by customer " +
+        "(part of a name or email) or by product (orders that include it). When there are more, the reply has a " +
+        "next_cursor: pass it back as cursor, with the same filters, for the next page. For totals rather than single " +
+        "orders, use get_sales_summary.",
+      inputSchema: z.object({
+        from: day.optional().describe("First day, YYYY-MM-DD."),
+        to: day.optional().describe("Last day, YYYY-MM-DD, included."),
+        customer: z.string().trim().min(1).max(100).optional().describe("Part of the customer's name or email, any case."),
+        product: z.string().trim().min(1).max(100).optional().describe("Part of a product's name: only orders that include it."),
+        page_size: z.number().int().min(1).max(50).default(20).describe("Orders per page, 1 to 50. Defaults to 20."),
+        cursor: z.string().min(1).max(200).optional().describe("The next_cursor from the previous page. Leave out for the first page."),
+      }),
+      outputSchema: z.object({
+        orders: z.array(
+          z.object({
+            order_no: z.string(),
+            order_date: z.string(),
+            customer: z.string(),
+            customer_email: z.string(),
+            city: z.string(),
+            lines: z.number(),
+            units: z.number(),
+            total: z.number(),
+          }),
+        ),
+        next_cursor: z.string().nullable(),
+      }),
+      annotations: readOnlyTool,
+    },
+    async ({ from, to, customer, product, page_size, cursor }) => {
+      if (from && to && from > to) return toolError(`The period starts (${from}) after it ends (${to}). Swap them, or check the dates.`);
+      const result = await withSales(caller, (query) => listOrders(query, caller.orgId, { from, to, customer, product }, page_size, cursor));
+      if (!result.ok) return result.error;
+      const { orders, next_cursor } = result.value;
+      const lines = orders.map((o) => `- ${o.order_no}, ${o.order_date}, ${o.customer} (${o.city}): ${o.lines} lines, ${o.units} units, total ${o.total.toLocaleString("en-US")}`);
+      const heading = orders.length ? `${orders.length} order${orders.length === 1 ? "" : "s"}, newest first:` : "No orders match.";
+      const more = next_cursor ? "\nMore orders match: call list_orders again with the same filters and cursor set to next_cursor." : "";
+      return { content: [{ type: "text", text: [heading, ...lines].join("\n") + more }], structuredContent: { ...result.value } };
+    },
+  );
+
+  server.registerTool(
+    "get_sales_summary",
+    {
+      title: "Summarize sales",
+      description:
+        "Totals for your company's sales in a period, grouped by month, product or customer: the period's orders, " +
+        "units and revenue, then one row per month (every month) or per product or customer (the top ones, up to " +
+        "limit). Give from and to as YYYY-MM-DD, or leave them out for all of your sales history. Use it for questions " +
+        "about totals and trends; use list_orders to see the orders themselves.",
+      inputSchema: z.object({
+        group_by: z.enum(SUMMARY_GROUPS).describe("month, product or customer."),
+        from: day.optional().describe("First day, YYYY-MM-DD."),
+        to: day.optional().describe("Last day, YYYY-MM-DD, included."),
+        limit: z.number().int().min(1).max(50).default(10).describe("For product or customer: how many of the top ones, 1 to 50. Defaults to 10."),
+      }),
+      outputSchema: z.object({
+        group_by: z.string(),
+        period: z.object({ from: z.string().nullable(), to: z.string().nullable() }),
+        totals: z.object({ orders: z.number(), units: z.number(), revenue: z.number() }),
+        rows,
+      }),
+      annotations: readOnlyTool,
+    },
+    async ({ group_by, from, to, limit }) => {
+      if (from && to && from > to) return toolError(`The period starts (${from}) after it ends (${to}). Swap them, or check the dates.`);
+      const result = await withSales(caller, (query) => salesSummary(query, caller.orgId, { group_by, from, to, limit }));
+      if (!result.ok) return result.error;
+      const { totals, rows: grouped } = result.value;
+      const period = from || to ? `${from ?? "the first sale"} to ${to ?? "the latest sale"}` : "all of your sales history";
+      const lines = grouped.map((row) => `- ${Object.values(row).join(", ")}`);
+      const text = [`Sales for ${period}: ${totals.orders} orders, ${totals.units} units, revenue ${totals.revenue.toLocaleString("en-US")}. By ${group_by}:`, ...lines].join("\n");
+      return { content: [{ type: "text", text }], structuredContent: { ...result.value } };
+    },
+  );
+
+  server.registerTool(
+    "create_order",
+    {
+      title: "Record an order",
+      description:
+        "Records a new order for one of your company's existing customers, with one or more of its existing products. " +
+        "Each line's price is the product's current list price, set by the server, and the order and its lines are " +
+        "saved together or not at all. It always adds a new order (calling it twice records two), so confirm the " +
+        "customer, products and quantities with the user first. Use the customer's email and the exact product names; " +
+        "if one isn't found, the error says what to check.",
+      inputSchema: z.object({
+        customer_email: z.string().trim().toLowerCase().email().max(200).describe("The customer's email, as stored (find it with list_orders)."),
+        order_date: day.optional().describe("The order's date, YYYY-MM-DD. Defaults to today."),
+        items: z
+          .array(
+            z.object({
+              product: z.string().trim().min(1).max(120).describe("The product's exact name, for example \"Sugar 1kg\"."),
+              quantity: z.number().int().min(1).max(10_000).describe("How many, a whole number from 1 to 10,000."),
+            }),
+          )
+          .min(1)
+          .max(20)
+          .describe("One line per product, 1 to 20 lines."),
+      }),
+      outputSchema: z.object({
+        order_no: z.string(),
+        order_date: z.string(),
+        customer: z.string(),
+        lines: z.array(z.object({ line_no: z.number(), product: z.string(), quantity: z.number(), unit_price: z.number(), amount: z.number() })),
+        total: z.number(),
+      }),
+      // Adds a row; never changes or removes one. Not idempotent: each call is a new order.
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    async ({ customer_email, order_date, items }) => {
+      const date = order_date ?? new Date().toISOString().slice(0, 10);
+      const latest = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+      if (date > latest) return toolError(`An order can't be dated in the future (${date}). Leave order_date out to use today.`);
+      if (date < "2000-01-01") return toolError(`${date} is too far back for an order. Check the year.`);
+      const result = await withSales(caller, (query) => createOrder(query, caller.orgId, { customer_email, order_date: date, items }), { readOnly: false });
+      if (!result.ok) return result.error;
+      const order = result.value;
+      const lines = order.lines.map((l) => `- ${l.quantity} x ${l.product} at ${l.unit_price.toLocaleString("en-US")} = ${l.amount.toLocaleString("en-US")}`);
+      return {
+        content: [{ type: "text", text: [`Recorded ${order.order_no} for ${order.customer}, dated ${order.order_date}, total ${order.total.toLocaleString("en-US")}:`, ...lines].join("\n") }],
+        structuredContent: { ...order },
+      };
+    },
+  );
+
+  server.registerTool(
+    "list_company_members",
+    {
+      title: "List my company's members",
+      description:
+        "Lists the people in the company you connected with: each person's name, email and role (admin or member). " +
+        "Only the company's admins can use it; for members it returns a 403 Forbidden error.",
+      inputSchema: z.object({}),
+      outputSchema: z.object({
+        company: z.string(),
+        members: z.array(z.object({ name: z.string(), email: z.string(), role: z.string(), joinedAt: z.string() })),
+      }),
+      annotations: readOnlyTool,
+    },
+    async () => {
+      // The role was read from D1 for this request, not taken from the token or the model.
+      if (caller.role !== "admin") {
+        return toolError(
+          "403 Forbidden: only an admin of this company can list its members, and your role here is member. Ask one of your company's admins.",
+        );
+      }
+      let company: string;
+      let members: Awaited<ReturnType<typeof listCompanyMembers>>["members"];
+      try {
+        ({ company, members } = await listCompanyMembers(env.AUTH_DB, caller.orgId));
+      } catch {
+        return toolError("The member list couldn't be read just now (a storage error). Try again in a moment.");
+      }
+      const lines = members.map((m) => `- ${m.name} <${m.email}>, ${m.role}, joined ${m.joinedAt.slice(0, 10)}`);
+      return {
+        content: [{ type: "text", text: [`${company} has ${members.length} member${members.length === 1 ? "" : "s"}:`, ...lines].join("\n") }],
+        structuredContent: { company, members },
+      };
+    },
+  );
+
+  // ---- A resource the user can attach: the schema as a Mermaid ER diagram.
+  // It is the same for every company (structure only, no rows).
+  server.registerResource(
+    "sales-er-diagram",
+    "stockroom://schema/er-diagram",
+    {
+      title: "Sales database ER diagram",
+      description: "The normalized sales tables and how they link, as a Mermaid ER diagram. Structure only, no data.",
+      mimeType: "text/plain",
+    },
+    async (uri) => ({ contents: [{ uri: uri.href, mimeType: "text/plain", text: SALES_ER_DIAGRAM }] }),
+  );
+
+  // ---- A prompt: a ready-made request the user picks from the client's menu.
+  server.registerPrompt(
+    "monthly_sales_review",
+    {
+      title: "Review one month's sales",
+      description: "A short review of one month: revenue against the month before, top products, best customers and anything unusual.",
+      argsSchema: z.object({
+        month: z
+          .string()
+          .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use the form YYYY-MM, for example 2026-11.")
+          .describe("The month to review, YYYY-MM."),
+      }),
+    },
+    ({ month }) => ({
+      description: `Review the sales for ${month}.`,
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text:
+              `Review my company's sales for ${month} with the answer_business_question tool, using from and to for the ` +
+              "first and last day of that month: monthly_revenue (include the month before, to compare), top_products and " +
+              "top_customers with a limit of 5, and lapsed_customers with to set to the last day of the month. Write a short " +
+              "review: revenue and orders against the month before, the top products and customers, and customers who " +
+              "stopped ordering. If the month has no sales, say so and use describe_schema to say which months have data.",
+          },
+        },
+      ],
+    }),
+  );
+
+  return server;
+}
+
+/** The verified caller, put into authInfo by serveMcp. Without one, refuse to build a server at all. */
+function callerOf(authInfo: AuthInfo | undefined): Identity {
+  const caller = authInfo?.extra?.caller as Identity | undefined;
+  if (!caller) throw new Error("An MCP request reached the server without a verified caller.");
+  return caller;
+}
+
+// ---- CORS. Browser-based MCP clients (the MCP Inspector, for one) call these
+// from another origin. They authenticate with a bearer token or a PKCE code,
+// never a cookie, so allowing any origin exposes nothing. Everything that uses
+// the sign-in cookie (/api/auth/* apart from the list below, and the pages)
+// gets no CORS headers, so other sites can't read it.
+const MCP_CORS = { exposeHeaders: "mcp-session-id, WWW-Authenticate" };
+const PUBLIC_CORS_HEADERS: Record<string, string> = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET, POST, OPTIONS",
+  "access-control-allow-headers": "Content-Type, Authorization, MCP-Protocol-Version",
+  "access-control-expose-headers": "WWW-Authenticate",
+  "access-control-max-age": "86400",
+};
+const PUBLIC_OAUTH_PATHS = [/^\/\.well-known\//, new RegExp(`^${AUTH_BASE_PATH}/(?:oauth2/(?:token|register|revoke)|jwks)$`)];
+const isPublicOAuthPath = (pathname: string) => PUBLIC_OAUTH_PATHS.some((pattern) => pattern.test(pathname));
+
+function withHeaders(response: Response, headers: Record<string, string>): Response {
+  const copy = new Response(response.body, response);
+  for (const [name, value] of Object.entries(headers)) copy.headers.set(name, value);
+  return copy;
+}
+
+// Created once per Worker instance. It builds a fresh server for every request,
+// for the caller that serveMcp verified.
+const mcpHandler = createMcpHandler((ctx) => createServer(callerOf(ctx.authInfo)), { route: MCP_PATH, corsOptions: MCP_CORS });
+
+// One Better Auth instance per copy of the Worker, built on first use. It holds
+// configuration only (settings, plugins, the D1 binding), never a request's or a
+// user's data: those live in D1 and Postgres. Building it costs about 3 to 6 ms of
+// CPU, too much to repeat on every request under the free plan's 10 ms (NOTES.md).
+let auth: Auth | undefined;
+/** Better Auth, set up on first use from the Worker's bindings, vars and secrets. */
+function getAuth(): Auth {
+  auth ??= createAuth({ database: env.AUTH_DB, ...readAuthSettings(env) });
+  return auth;
+}
+
+/** A JSON-RPC error with an HTTP status, for requests refused before they reach the MCP server. */
+function jsonRpcError(status: number, message: string): Response {
+  return new Response(JSON.stringify({ jsonrpc: "2.0", error: { code: -32003, message }, id: null }), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+/** /mcp: verify the token, look up the caller's role, then hand the request to the MCP server. */
+function serveMcp(request: Request, auth: Auth): Promise<Response> {
+  const protectedMcp = requireMcpAuth(
+    auth,
+    async (req, claims) => {
+      let result: Awaited<ReturnType<typeof identityFor>>;
+      try {
+        result = await identityFor(env.AUTH_DB, claims);
+      } catch {
+        // The membership check couldn't run: refuse rather than guess, and say it's temporary.
+        return jsonRpcError(503, "Your company membership couldn't be checked just now. Try again in a moment.");
+      }
+      if (!result.ok) return jsonRpcError(403, result.reason);
+      const authInfo: AuthInfo = {
+        token: req.headers.get("authorization")?.replace(/^\S+\s+/, "") ?? "",
+        clientId: typeof claims.azp === "string" ? claims.azp : "",
+        scopes: typeof claims.scope === "string" ? claims.scope.split(" ").filter(Boolean) : [],
+        ...(typeof claims.exp === "number" ? { expiresAt: claims.exp } : {}),
+        resource: new URL(auth.resource),
+        extra: { caller: result.identity },
+      };
+      return mcpHandler.fetch(req, { authInfo });
+    },
+    // The token's audience must be exactly this server's /mcp URL.
+    { resource: auth.resource },
+  );
+  return protectedMcp(request);
+}
+
+export default {
+  async fetch(request: Request): Promise<Response> {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/") {
+      return new Response("Stockroom sales MCP server (step 06). Connect an MCP client to /mcp; it will ask you to sign in.\n", {
+        headers: { "content-type": "text/plain; charset=utf-8" },
+      });
+    }
+    if (isPagePath(pathname) && request.method === "GET") return pageResponse(pathname);
+    const asset = request.method === "GET" ? assetResponse(pathname) : null;
+    if (asset) return asset;
+
+    if (pathname === MCP_PATH) {
+      // A browser's CORS preflight carries no token; the MCP handler answers it without running any tool.
+      if (request.method === "OPTIONS") return mcpHandler.fetch(request);
+      // The 401 and 403 answers come from the sign-in check, before the MCP handler adds its CORS
+      // headers, so add them here too: a browser client must be able to read WWW-Authenticate.
+      const response = await serveMcp(request, getAuth());
+      return withHeaders(response, { "access-control-allow-origin": "*", "access-control-expose-headers": MCP_CORS.exposeHeaders });
+    }
+    if (isPublicOAuthPath(pathname)) {
+      if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: PUBLIC_CORS_HEADERS });
+      return withHeaders(await getAuth().handler(request), PUBLIC_CORS_HEADERS);
+    }
+    // Better Auth's cookie-based endpoints: sign-in, consent, companies, sessions.
+    if (pathname.startsWith(`${AUTH_BASE_PATH}/`)) return getAuth().handler(request);
+    return new Response("Not found\n", { status: 404 });
+  },
+} satisfies ExportedHandler<Env>;

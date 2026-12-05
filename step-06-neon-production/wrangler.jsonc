@@ -1,0 +1,46 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // One Worker per step, so earlier steps stay live while they are graded.
+  "name": "learn-mcp-step-06",
+  "main": "src/index.ts",
+  // The newest date the Workers runtime supports when this step was created
+  // (Dec 5, 2026 UTC: the local runtime's newest date is Dec 4, and a date in
+  // its future won't start). Node.js compatibility is on by default for dates
+  // from 2026-08-04, which the pg driver needs.
+  "compatibility_date": "2026-12-04",
+  // Better Auth's data: users, sessions, companies, members, OAuth clients and
+  // signing keys. This step's own database, created with
+  // `npx wrangler d1 create learn-mcp-step-06-auth --location enam` (next to the
+  // Neon project in us-east-1); apply migrations/ with
+  // `npx wrangler d1 migrations apply AUTH_DB --remote`.
+  // The id only names the database; using it still needs this Cloudflare account.
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-06-auth",
+      "database_id": "a79ebdaa-e37f-4939-8d2d-bd7125810d7c",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // The Worker's only way to Postgres: Hyperdrive config learn-mcp-step-06, in
+  // front of the Neon step-06 branch, signed in as stockroom_app (the
+  // least-privilege role from db/migrations/0005), on the branch's direct
+  // address (Hyperdrive pools by itself), with query caching OFF: a cache keyed
+  // on SQL text and parameters can't see the company set_config chose. Created with
+  //   npm run --silent db:app-password | npx wrangler hyperdrive create learn-mcp-step-06 --caching-disabled --connection-string=<stdin>
+  // (see NOTES.md). The Worker holds no connection string. Locally, `wrangler dev`
+  // uses CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE from .env instead.
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "3ad00dddee4a4b429876ff703dea3c21" }],
+  // The Worker's public URL: the OAuth issuer, and the base of the /mcp resource
+  // that tokens are issued for. Local runs use .dev.vars instead.
+  // BETTER_AUTH_SECRET is a Wrangler secret, never a var.
+  "vars": {
+    "BETTER_AUTH_URL": "https://learn-mcp-step-06.tasmeerjamali.workers.dev"
+  },
+  // Run the Worker near its databases (D1 in eastern North America, Neon in
+  // us-east-1) rather than near the caller: a tool call makes several round
+  // trips to Postgres.
+  "placement": { "mode": "smart" },
+  // Logs from console.error (error codes, never rows or SQL) in the dashboard.
+  "observability": { "enabled": true }
+}
