@@ -1,0 +1,12 @@
+# Copy to .dev.vars for `npm run dev` and the db:* scripts (.dev.vars is
+# git-ignored; never commit it).
+# The local server's address, so OAuth redirects and token audiences match it.
+BETTER_AUTH_URL=http://localhost:8787
+# At least 32 random characters. Make one with:
+#   node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+# Use a different value in production: `npx wrangler secret put BETTER_AUTH_SECRET`.
+BETTER_AUTH_SECRET=replace-with-a-random-secret-of-32-or-more-characters
+# Your Neon dev branch (step-05-dev), the direct (not -pooler) connection string:
+#   npx neonctl connection-string step-05-dev
+# Production uses the step-05 branch, set with `npx wrangler secret put DATABASE_URL`.
+DATABASE_URL=postgresql://user:password@ep-example-123456.us-east-1.aws.neon.tech/neondb?sslmode=verify-full
