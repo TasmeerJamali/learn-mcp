@@ -1,0 +1,23 @@
+order_date,customer_email,product,quantity
+2026-11-03,chenab.wholesale@mail.example,Basmati Rice 5kg,12
+2026-11-03,citysupermart@mail.example,Sugar 1kg,40
+2026-11-04,khan.store@mail.example,Cooking Oil 1L,24
+2026-11-04,gulshan.mart@mail.example,Chakki Atta 10kg,8
+2026-11-05,seabreeze@mail.example,Black Tea 950g,6
+2026-11-05,royal.dept@mail.example,Instant Coffee 100g,10
+2026-11-06,shalimar.kiryana@mail.example,Red Lentils 1kg,20
+2026-11-06,induscorner@mail.example,Desi Ghee 1kg,4
+2026-11-07,mt.store@mail.example,Mango Juice 1L,30
+2026-11-07,faisal.stationers@mail.example,Floor Cleaner 1L,5
+2026-11-08,bismillah.kiryana@mail.example,Laundry Detergent 1kg,9
+2026-11-08,margalla.mart@mail.example,Dishwashing Liquid 500ml,15
+2026-11-09,chenab.wholesale@mail.example,Sugar 1kg,60
+2026-11-09,citysupermart@mail.example,"Basmati Rice 5kg",7
+2026-11-10,khan.store@mail.example,Black Tea 950g,3
+2026-11-10,nobody.here@mail.example,Sugar 1kg,5
+2026-11-11,khan.store@mail.example,Saffron 10g,2
+2026-11-31,gulshan.mart@mail.example,Cooking Oil 1L,6
+2026-11-12,seabreeze@mail.example,Mango Juice 1L,zero
+2026-11-12,royal.dept@mail.example,Red Lentils 1kg
+2026-11-13,induscorner@mail.example,Chakki Atta 10kg,2
+2026-11-13,mt.store@mail.example,Desi Ghee 1kg,1

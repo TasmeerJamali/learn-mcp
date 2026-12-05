@@ -1,0 +1,43 @@
+/* SalesChart: stat tiles, the column chart and the ranked bars (dataviz mark specs). */
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.tile { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; min-width: 0; }
+.tile-label { display: block; color: var(--text-2); font-size: var(--size-xs); }
+.tile-value { display: block; font-size: 20px; font-weight: var(--bold); line-height: 1.25; margin-top: 2px; overflow-wrap: anywhere; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.chart-area h2 { font-size: var(--size-sm); font-weight: var(--bold); margin: 0 0 6px; }
+/* While new totals load, the old chart stays in place, dimmed: no jump, no flash. */
+.chart-area.refreshing { opacity: 0.5; transition: opacity 120ms; }
+.columns { position: relative; }
+.columns svg { display: block; overflow: visible; }
+.columns svg:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; border-radius: 4px; }
+.grid { stroke: var(--grid); stroke-width: 1; shape-rendering: crispEdges; }
+.axis { stroke: var(--axis); stroke-width: 1; shape-rendering: crispEdges; }
+.tick { fill: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.direct { fill: var(--text-2); font-size: 11px; font-weight: var(--bold); }
+.bar { fill: var(--series); }
+.bar.active { filter: brightness(1.15); }
+.hit { fill: transparent; }
+.tooltip {
+  position: absolute; transform: translateX(-50%); pointer-events: none; z-index: 1;
+  background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--radius-sm);
+  padding: 6px 10px; box-shadow: var(--shadow-md, 0 4px 12px rgb(0 0 0 / 0.12)); white-space: nowrap; font-size: var(--size-xs);
+}
+.tooltip strong { display: block; font-size: var(--size-sm); }
+.tooltip span { color: var(--text-2); }
+.ranked { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ranked li { display: grid; grid-template-columns: minmax(96px, 34%) 1fr; align-items: center; gap: 10px; }
+.ranked-name { min-width: 0; overflow-wrap: anywhere; font-size: var(--size-sm); }
+/* The bar, then its value right at the tip; on a narrow screen the bar gives way to the value. */
+.ranked-track { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ranked-bar { flex: 0 1 auto; min-width: 2px; height: 14px; background: var(--series); border-radius: 0 4px 4px 0; }
+.ranked li:hover .ranked-bar { filter: brightness(1.12); }
+.ranked-value { flex: 0 0 auto; font-variant-numeric: tabular-nums; font-size: var(--size-sm); white-space: nowrap; }
+.tick.year { font-size: 10px; }
+@media (max-width: 420px) {
+  .tiles { grid-template-columns: 1fr 1fr; }
+  .ranked li { grid-template-columns: 1fr; gap: 4px; }
+}
+@media (forced-colors: active) {
+  .bar { fill: CanvasText; }
+  .ranked-bar { background: CanvasText; forced-color-adjust: none; }
+}

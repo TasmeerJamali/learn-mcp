@@ -1,0 +1,15 @@
+{
+  "about": "The scores the retrieval eval must keep (tests fail below them). test: the deterministic test embedder, run by npm test. bge-m3: the real model, run by npm run eval:retrieval on the dev branch.",
+  "test": {
+    "foundInTopThree": 7,
+    "correctAbstentions": 2,
+    "threshold": 0.1,
+    "measured": "2026-12-05"
+  },
+  "bge-m3": {
+    "foundInTopThree": 10,
+    "correctAbstentions": 2,
+    "threshold": 0.58,
+    "measured": "2026-12-05"
+  }
+}
