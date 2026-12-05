@@ -1,0 +1,17 @@
+{
+  "about": "Twelve questions, six per company: five the company's policies answer (the rule that answers it) and one they don't (abstain). Company a is demo-company (policy set a), company b is demo-company-b (set b). Questions use the user's own words, not the policy's.",
+  "questions": [
+    { "company": "a", "question": "Can I give a 15% discount to a brand new customer?", "expect": { "document": "discounts", "line": 3 } },
+    { "company": "a", "question": "A shop opened a pack of shampoo and wants to send it back. Is that allowed?", "expect": { "document": "returns", "line": 2 } },
+    { "company": "a", "question": "Do new shops have to pay upfront or can they buy on account?", "expect": { "document": "credit-terms", "line": 1 } },
+    { "company": "a", "question": "Is there a penalty if a customer pays an invoice a month late?", "expect": { "document": "credit-terms", "line": 5 } },
+    { "company": "a", "question": "Who has to sign off before I give a 10% price cut?", "expect": { "document": "discounts", "line": 4 } },
+    { "company": "a", "question": "Do we deliver on Sundays?", "expect": "abstain" },
+    { "company": "b", "question": "Can I give a 15% discount to a brand new customer?", "expect": { "document": "discounts", "line": 3 } },
+    { "company": "b", "question": "How long does a customer have to return something unopened?", "expect": { "document": "returns", "line": 1 } },
+    { "company": "b", "question": "When does a refund reach the customer's account?", "expect": { "document": "returns", "line": 4 } },
+    { "company": "b", "question": "What is the most a single customer can owe us?", "expect": { "document": "credit-terms", "line": 3 } },
+    { "company": "b", "question": "Is there any reward for paying an invoice quickly?", "expect": { "document": "credit-terms", "line": 5 } },
+    { "company": "b", "question": "What colour are the delivery vans?", "expect": "abstain" }
+  ]
+}
