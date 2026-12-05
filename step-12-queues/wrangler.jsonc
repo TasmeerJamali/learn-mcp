@@ -1,0 +1,89 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // One Worker per step, so earlier steps stay live while they are graded.
+  "name": "learn-mcp-step-12",
+  "main": "src/index.ts",
+  // The widgets (widgets/) and the shared skills (skills/) are built into dist/ before every deploy and
+  // `wrangler dev` run, so the Worker serves pages built from the code it ships.
+  "build": { "command": "npm run build", "watch_dir": ["widgets", "skills"] },
+  // The newest date the Workers runtime supports when this step was created
+  // (Dec 5, 2026 UTC: the local runtime's newest date is Dec 4, and a date in
+  // its future won't start). Node.js compatibility is on by default for dates
+  // from 2026-08-04, which the pg driver needs.
+  "compatibility_date": "2026-12-04",
+  // Better Auth's data: users, sessions, companies, members, invitations, OAuth
+  // clients, signing keys, and the tenants table (each company's tier and
+  // database). This step's own database, created with
+  // `npx wrangler d1 create learn-mcp-step-12-auth --location enam`; apply
+  // migrations/ with `npx wrangler d1 migrations apply AUTH_DB --remote`.
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-12-auth",
+      "database_id": "ffc27e7c-3ce7-4dfe-92bc-42432bbbba01",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // The Worker reaches Neon only through Hyperdrive, as stockroom_app (the
+  // least-privilege role from db/migrations/0005), with query caching OFF, and
+  // holds no connection string. One config per tenant database:
+  //   HYPERDRIVE             the shared database (neondb on the step-10 branch):
+  //                          every shared-tier company, kept apart by row-level security
+  //   HYPERDRIVE_ENTERPRISE  a dedicated database (stockroom_enterprise) for the
+  //                          enterprise company that the tenants table routes there
+  // Locally, `wrangler dev` uses CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_<BINDING> from .env.
+  // Like step 11, this step uses step 10's two configs, and with them step 10's
+  // databases (its migration 0010 only adds tables): the free plan allows 10
+  // Hyperdrive configs per account and 9 were in use (NOTES.md, "Resources").
+  "hyperdrive": [
+    { "binding": "HYPERDRIVE", "id": "6451f219b1d24b04981d3672822f8612" },
+    { "binding": "HYPERDRIVE_ENTERPRISE", "id": "eb55e90a7256430d847f5de4327f4d22" }
+  ],
+  // Embeddings for search by meaning: bge-m3 on Workers AI (1,024 dimensions).
+  // Tests set EMBEDDER=test instead, a deterministic embedder that needs no network.
+  "ai": { "binding": "AI" },
+  // Per-company cache (settings), every key built with tenantKey():
+  // org:<orgId>:settings. Created with `npx wrangler kv namespace create learn-mcp-step-12-cache`.
+  "kv_namespaces": [{ "binding": "CACHE", "id": "82ef791c15574d599badcb0feee1a119" }],
+  // One UserState Durable Object per signed-in user (src/user-state.ts): the
+  // draft order and the write rate limit. Named org:<orgId>:user:<userId> from
+  // the verified token. SQLite-backed storage, the default for new classes and
+  // the one the free plan includes.
+  "durable_objects": { "bindings": [{ "name": "USER_STATE", "class_name": "UserState" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserState"] }],
+  // Step 12: bulk order imports. bulk_import_orders sends batches of CSV rows to
+  // the order-imports queue (producer), and this same Worker consumes them in the
+  // background (src/imports.ts). The step number in the names keeps a later step,
+  // which copies this config, from taking this step's messages.
+  "queues": {
+    "producers": [{ "binding": "ORDER_IMPORTS", "queue": "learn-mcp-step-12-order-imports" }],
+    "consumers": [
+      {
+        "queue": "learn-mcp-step-12-order-imports",
+        // Up to 2 messages (100 rows) per call, or whatever has arrived after 5 s:
+        // small enough that one call's work stays well inside its time.
+        "max_batch_size": 2,
+        "max_batch_timeout": 5,
+        // A message whose batch failed for a passing reason (the database didn't
+        // answer) is tried 3 more times, then moved to the dead-letter queue.
+        "max_retries": 3,
+        "retry_delay": 10,
+        "dead_letter_queue": "learn-mcp-step-12-order-imports-dlq"
+      },
+      // The dead-letter queue's own consumer marks those messages' rows failed, so
+      // an import whose messages ran out of retries still finishes.
+      { "queue": "learn-mcp-step-12-order-imports-dlq", "max_batch_size": 10, "max_batch_timeout": 5 }
+    ]
+  },
+  // The Worker's public URL: the OAuth issuer, and the base of the /mcp resource
+  // that tokens are issued for. Local runs use .dev.vars instead.
+  // BETTER_AUTH_SECRET is a Wrangler secret, never a var.
+  "vars": {
+    "BETTER_AUTH_URL": "https://learn-mcp-step-12.tasmeerjamali.workers.dev"
+  },
+  // Run the Worker near its databases (D1 in eastern North America, Neon in
+  // us-east-1) rather than near the caller.
+  "placement": { "mode": "smart" },
+  // Logs (error codes and tenant ids, never rows or SQL) in the dashboard.
+  "observability": { "enabled": true }
+}

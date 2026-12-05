@@ -1,0 +1,20 @@
+/* OrderForm: labelled fields, the lines table, and errors next to the field they belong to. */
+.plain { border: 0; margin: 0; padding: 0; min-width: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field.grow { flex: 1 1 180px; }
+label { font-size: var(--size-xs); font-weight: var(--bold); color: var(--text-2); }
+input, select {
+  min-height: 34px; padding: 4px 8px; border: 1px solid var(--line-2); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--text); width: 100%; min-width: 0;
+}
+input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--danger); }
+.field-error { display: block; color: var(--danger); font-size: var(--size-xs); margin-top: 2px; }
+.field-error::before { content: "⚠ "; }
+table.lines { margin-bottom: 8px; }
+table.lines td { vertical-align: middle; }
+table.lines td:first-child { min-width: 180px; }
+.quantity { width: 96px; text-align: right; font-variant-numeric: tabular-nums; }
+.estimate { font-variant-numeric: tabular-nums; }
+.saved-title { font-size: var(--font-heading-sm-size, 16px); margin: 0 0 4px; }
+.saved-title:focus { outline: none; }
