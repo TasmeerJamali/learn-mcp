@@ -1,0 +1,165 @@
+/*
+ * Stockroom's widgets. Colors, fonts and corners come from the host when it
+ * sends its design tokens (MCP Apps host styles: --color-*, --font-*,
+ * --border-radius-*), so a widget looks like part of Claude or ChatGPT; the
+ * values after each comma are used when it doesn't. The dark values are their
+ * own steps, chosen for a dark surface, not an inversion of the light ones.
+ * The chart's series color is the dataviz reference blue, validated on light
+ * and dark surfaces (see NOTES.md).
+ */
+:root {
+  color-scheme: light;
+  --surface: var(--color-background-primary, #ffffff);
+  --surface-2: var(--color-background-secondary, #f6f6f4);
+  --text: var(--color-text-primary, #0b0b0b);
+  --text-2: var(--color-text-secondary, #52514e);
+  --text-3: var(--color-text-tertiary, #6b6a65);
+  --line: var(--color-border-tertiary, #e6e5df);
+  --line-2: var(--color-border-secondary, #d4d3cb);
+  --ring: var(--color-ring-primary, #2a78d6);
+  --danger: var(--color-text-danger, #b42318);
+  --danger-bg: var(--color-background-danger, #fdf0ef);
+  --success: var(--color-text-success, #0b6b3a);
+  --success-bg: var(--color-background-success, #ebf8f0);
+  --warning: var(--color-text-warning, #8a4b00);
+  --warning-bg: var(--color-background-warning, #fff6e5);
+  --button: #1f63b8;
+  --button-text: #ffffff;
+  --series: #2a78d6;
+  --grid: #e1e0d9;
+  --axis: #c3c2b7;
+  --radius: var(--border-radius-md, 8px);
+  --radius-sm: var(--border-radius-sm, 6px);
+  --font: var(--font-sans, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
+  --size: var(--font-text-md-size, 14px);
+  --size-sm: var(--font-text-sm-size, 13px);
+  --size-xs: var(--font-text-xs-size, 12px);
+  --bold: var(--font-weight-semibold, 600);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: var(--color-background-primary, #1a1a19);
+  --surface-2: var(--color-background-secondary, #242422);
+  --text: var(--color-text-primary, #f0efec);
+  --text-2: var(--color-text-secondary, #c3c2b7);
+  --text-3: var(--color-text-tertiary, #a3a29b);
+  --line: var(--color-border-tertiary, #2f2f2c);
+  --line-2: var(--color-border-secondary, #3d3d39);
+  --ring: var(--color-ring-primary, #5b9cf0);
+  --danger: var(--color-text-danger, #ff8a80);
+  --danger-bg: var(--color-background-danger, #3a1d1b);
+  --success: var(--color-text-success, #6fdc9b);
+  --success-bg: var(--color-background-success, #12301f);
+  --warning: var(--color-text-warning, #f5c26b);
+  --warning-bg: var(--color-background-warning, #35290f);
+  --button: #3987e5;
+  --button-text: #0b0b0b;
+  --series: #3987e5;
+  --grid: #2c2c2a;
+  --axis: #383835;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --surface: var(--color-background-primary, #1a1a19);
+    --surface-2: var(--color-background-secondary, #242422);
+    --text: var(--color-text-primary, #f0efec);
+    --text-2: var(--color-text-secondary, #c3c2b7);
+    --text-3: var(--color-text-tertiary, #a3a29b);
+    --line: var(--color-border-tertiary, #2f2f2c);
+    --line-2: var(--color-border-secondary, #3d3d39);
+    --ring: var(--color-ring-primary, #5b9cf0);
+    --danger: var(--color-text-danger, #ff8a80);
+    --danger-bg: var(--color-background-danger, #3a1d1b);
+    --success: var(--color-text-success, #6fdc9b);
+    --success-bg: var(--color-background-success, #12301f);
+    --warning: var(--color-text-warning, #f5c26b);
+    --warning-bg: var(--color-background-warning, #35290f);
+    --button: #3987e5;
+    --button-text: #0b0b0b;
+    --series: #3987e5;
+    --grid: #2c2c2a;
+    --axis: #383835;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--surface);
+  color: var(--text);
+  font: var(--size) / 1.45 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+#root { padding: 14px 16px 16px; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* Header: a title, one line saying what is shown, and the screen's own controls. */
+.head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.head h1 { font-size: var(--font-heading-sm-size, 16px); line-height: 1.3; font-weight: var(--bold); margin: 0; }
+.head p { margin: 2px 0 0; color: var(--text-2); font-size: var(--size-sm); }
+.head-actions { display: flex; gap: 8px; flex-shrink: 0; }
+
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 32px; padding: 0 12px; border-radius: var(--radius-sm);
+  border: 1px solid var(--line-2); background: var(--surface); color: var(--text);
+  font-size: var(--size-sm); font-weight: var(--font-weight-medium, 500); cursor: pointer;
+}
+.button:hover:not(:disabled) { background: var(--surface-2); }
+.button.primary { background: var(--button); border-color: var(--button); color: var(--button-text); }
+.button.primary:hover:not(:disabled) { filter: brightness(1.08); background: var(--button); }
+.button:disabled { opacity: 0.55; cursor: not-allowed; }
+.button.link { border: 0; background: none; padding: 0 4px; min-height: 28px; color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+
+/* Notices: never color alone, always a word or a sign first. */
+.notice { border-radius: var(--radius-sm); padding: 10px 12px; font-size: var(--size-sm); margin: 8px 0; }
+.notice strong { font-weight: var(--bold); }
+.notice.error { background: var(--danger-bg); color: var(--danger); }
+.notice.success { background: var(--success-bg); color: var(--success); }
+.notice.warning { background: var(--warning-bg); color: var(--warning); }
+.notice.info { background: var(--surface-2); color: var(--text-2); }
+
+.empty { padding: 28px 12px; text-align: center; color: var(--text-2); }
+
+/* Placeholders while the tool runs: the same rhythm as the content, no motion when it's not wanted. */
+.skeleton { display: grid; gap: 10px; padding: 4px 0; }
+.skeleton span { display: block; height: 14px; border-radius: 4px; background: var(--surface-2); animation: pulse 1.2s ease-in-out infinite; }
+.skeleton span:nth-child(3n) { width: 72%; }
+.skeleton span:nth-child(3n + 1) { width: 92%; }
+@keyframes pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .skeleton span { animation: none; } }
+
+.badge {
+  display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: var(--size-xs);
+  font-weight: var(--bold); background: var(--success-bg); color: var(--success); white-space: nowrap;
+}
+
+/* Tables: numbers line up (tabular figures), text left, numbers right. */
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+table { width: 100%; border-collapse: collapse; font-size: var(--size-sm); }
+caption { text-align: left; }
+th, td { padding: 8px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+thead th { position: sticky; top: 0; background: var(--surface-2); color: var(--text-2); font-weight: var(--bold); font-size: var(--size-xs); white-space: nowrap; }
+tbody tr:last-child > * { border-bottom: 0; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sub { display: block; color: var(--text-3); font-size: var(--size-xs); }
+
+.segmented { display: inline-flex; border: 1px solid var(--line-2); border-radius: var(--radius-sm); padding: 2px; gap: 2px; }
+.segmented button { border: 0; background: none; padding: 4px 10px; border-radius: 4px; font-size: var(--size-sm); cursor: pointer; color: var(--text-2); }
+.segmented button[aria-pressed="true"] { background: var(--surface-2); color: var(--text); font-weight: var(--bold); }
+
+.footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; color: var(--text-2); font-size: var(--size-sm); }
+
+@media (forced-colors: active) {
+  .button.primary { border: 1px solid ButtonText; }
+  .notice { border: 1px solid CanvasText; }
+}
