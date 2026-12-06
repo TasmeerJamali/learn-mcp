@@ -150,7 +150,7 @@ _The recording's link goes here once it's up (up to five minutes: it works, one 
 
 ## Claude and ChatGPT
 
-- `claude.png`: to add after testing (the monthly review and the company playbook in use, or a note on client support).
+- `claude.png` (Dec 7, 2026): on claude.ai's Free plan the Skills over MCP beta isn't on (it is for Pro, Max and Ultra), so Claude said it couldn't open the `monthly-sales-review` and `company-playbook` skills, and the connector's page in Claude lists its tools but no skills. The fallback works: `update_company_playbook` saved the playbook (revision 2), `answer_business_question` got the November numbers, and the review followed the playbook (target check, the staple-line term, the sign-off line).
 - `chatgpt.png` (Dec 7, 2026): ChatGPT supports Skills over MCP only partly. It reported that the `monthly-sales-review` and `company-playbook` skills could not be retrieved and used the fallback: `update_company_playbook` saved the playbook (revision 1), `get_sales_summary` showed the chart, and the review followed the saved playbook (target check, the staple-line term, the sign-off line).
 
 ## Reflection

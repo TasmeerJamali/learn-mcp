@@ -153,7 +153,7 @@ npm run deploy
 
 ## Claude and ChatGPT
 
-- `claude.png`: to add after testing (an import started, and its status with failed rows).
+- `claude.png` (Dec 7, 2026): the same `sample-import.csv` (22 rows) queued with `bulk_import_orders`, a second import, so its 17 good rows were recorded again, then `get_import_status` until it finished: 17 imported, 5 failed with their reasons. Claude asked to approve each call; one status check was declined by mistake, and asked again, Claude found the import finished.
 - `chatgpt.png` (Dec 7, 2026): `sample-import.csv` (22 rows) queued with `bulk_import_orders`, then `get_import_status` until it finished: 17 imported, 5 failed with their reasons. ChatGPT asked to approve the import first, and its classifier called the description's "confirm the file with the user first" an instruction to the model.
 
 ## Reflection

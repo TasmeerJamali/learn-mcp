@@ -118,7 +118,7 @@ npm run deploy
 
 ## Claude and ChatGPT
 
-- `claude.png`: to add after testing (a report started, checked until built, and approved).
+- `claude.png` (Dec 7, 2026): `start_sales_report`, `get_report_status` until it was built and waiting (two checks), `approve_report` (Claude asked first), and a last status check: published.
 - `chatgpt.png` (Dec 7, 2026): `start_sales_report`, `get_report_status` until it is built and waiting, `approve_report` (ChatGPT asked first), and a last status check: published (stage `published`, step `done` on the server).
 
 ## Reflection
