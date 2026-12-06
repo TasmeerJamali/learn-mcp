@@ -175,7 +175,7 @@ npm run deploy
 ## Claude and ChatGPT
 
 - `claude.png`: to add after testing (paging through orders and creating an order).
-- `chatgpt.png`: to add after testing.
+- `chatgpt.png` (Dec 7, 2026): `list_orders` pages through the orders (5, then the next 5 via `next_cursor`), then `create_order` records SO-1204 (ChatGPT asked to approve the write first).
 
 ## Reflection
 

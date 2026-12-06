@@ -124,7 +124,7 @@ npm run deploy
 ## Claude and ChatGPT
 
 - `claude.png`: to add after testing (a draft built over several messages and submitted, and the rate-limit error).
-- `chatgpt.png`: to add after testing.
+- `chatgpt.png` (Dec 7, 2026): a draft built over several messages (`add_to_draft`, `view_draft`) and submitted as SO-1222 (`submit_draft`), then the write limit. ChatGPT runs one app's calls about 5 s apart, so one chat alone stayed under 20 writes a minute; with a second chat writing as the same user at the same time, the 21st change in a minute was refused: "Rate limit: you have made 20 changes in the last minute, the most Stockroom allows one user, so nothing was changed. Try again in 13 seconds."
 
 ## Reflection
 

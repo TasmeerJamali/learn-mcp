@@ -131,7 +131,7 @@ npm run deploy
 ## Claude and ChatGPT
 
 - `claude.png`: to add after testing (two users in different companies, each seeing only their own data, and a cross-company request refused).
-- `chatgpt.png`: to add after testing.
+- `chatgpt.png` (Dec 7, 2026): user A, on the shared tier (`neondb`), sees only their company's newest orders; asking for SO-1203, which belongs to a dedicated-tier company in `stockroom_enterprise`, gets "Order not found", the same answer as a number that doesn't exist.
 
 ## Reflection
 

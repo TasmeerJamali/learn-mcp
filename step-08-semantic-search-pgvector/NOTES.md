@@ -143,7 +143,7 @@ npm run deploy
 ## Claude and ChatGPT
 
 - `claude.png`: to add after testing (a policy question answered with its rule cited, and one abstained).
-- `chatgpt.png`: to add after testing.
+- `chatgpt.png` (Dec 7, 2026): `search_sales_policy` answers the first-order discount question citing (Discounts, Rule 3) and abstains on Sunday deliveries, which no policy covers.
 
 ## Reflection
 

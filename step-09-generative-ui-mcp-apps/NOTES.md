@@ -185,7 +185,7 @@ To look at a page on its own, open `dist/widgets/<name>.html`: with no host it s
 ## Claude and ChatGPT
 
 - `claude.png`: to add after testing (a widget rendering in Claude).
-- `chatgpt.png`: to add after testing (a widget rendering in ChatGPT).
+- `chatgpt.png` (Dec 7, 2026): the sales-chart widget renders inside ChatGPT from `get_sales_summary` (2026 sales by month).
 
 ## Reflection
 

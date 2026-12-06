@@ -150,7 +150,7 @@ _The recording's link goes here once it's up (up to five minutes: it works, one 
 ## Claude and ChatGPT
 
 - `claude.png`: to add after testing (the monthly review and the company playbook in use, or a note on client support).
-- `chatgpt.png`: to add after testing.
+- `chatgpt.png` (Dec 7, 2026): ChatGPT supports Skills over MCP only partly. It reported that the `monthly-sales-review` and `company-playbook` skills could not be retrieved and used the fallback: `update_company_playbook` saved the playbook (revision 1), `get_sales_summary` showed the chart, and the review followed the saved playbook (target check, the staple-line term, the sign-off line).
 
 ## Reflection
 

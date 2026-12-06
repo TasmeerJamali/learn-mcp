@@ -242,7 +242,7 @@ npm run deploy
 ## Claude and ChatGPT
 
 - `claude.png`: to add after testing.
-- `chatgpt.png`: to add after testing.
+- `chatgpt.png` (Dec 7, 2026): ChatGPT explains the schema with `describe_schema` and answers "top 3 customers in November 2026" with `answer_business_question`, on the signed-in company's own data.
 
 ## Reflection
 
