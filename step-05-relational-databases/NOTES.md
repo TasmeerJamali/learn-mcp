@@ -241,7 +241,7 @@ npm run deploy
 
 ## Claude and ChatGPT
 
-- `claude.png`: to add after testing.
+- `claude.png` (Dec 7, 2026): Claude, with the Stockroom step 05 connector, explains the schema with `describe_schema` and answers "top 3 customers in November 2026" with `answer_business_question`, on the signed-in company's own data.
 - `chatgpt.png` (Dec 7, 2026): ChatGPT explains the schema with `describe_schema` and answers "top 3 customers in November 2026" with `answer_business_question`, on the signed-in company's own data.
 
 ## Reflection
