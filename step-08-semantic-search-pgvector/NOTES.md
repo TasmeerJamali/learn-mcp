@@ -118,7 +118,8 @@ npm run deploy
 ## What I checked
 
 - `npm run typecheck`: exit 0.
-- `npm test`: 208 of 208 tests pass, exit 0, against a real Postgres 17 with pgvector (both tenant databases, Neon's roles), with the test embedder and no network: every earlier test, plus `test/search.test.ts` (rule splitting, citations, abstaining, each company's own rule, isolation of passages and products, code matches, admin-only and size-checked documents, the embedder's checks) and `test/retrieval-eval.test.ts` (the CI eval against `evals/baseline.json`).
+- `npm test`: 209 of 209 tests pass, exit 0, against a real Postgres 17 with pgvector (both tenant databases, Neon's roles), with the test embedder and no network: every earlier test, plus `test/search.test.ts` (rule splitting, citations, abstaining, each company's own rule, isolation of passages and products, code matches, admin-only and size-checked documents, the embedder's checks) and `test/retrieval-eval.test.ts` (the CI eval against `evals/baseline.json`).
+- Dec 7, 2026, found while taking the Claude screenshots: claude.ai shows the model only a tool's text, not its `structuredContent`, so `list_orders` now writes the next page's cursor into the text as well (with a test that fails without it); before that, Claude couldn't page with the cursor and re-ran the first page bigger instead.
 - The step 6 query check now also runs the policy and product searches with row-level security skipped, and the role check covers the two new tables (13 tables with company rows).
 - Planted bugs (`.loop/mutate.cjs`, local only), each caught:
 

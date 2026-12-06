@@ -60,6 +60,18 @@ describe("list_orders", () => {
     expect(pages).toBe(Math.ceil(expected.size / 37));
   });
 
+  it("puts the next page's cursor in the text too, for clients that only read the text", async () => {
+    const first = await client.callTool({ name: "list_orders", arguments: { page_size: 5 } });
+    const { next_cursor } = first.structuredContent as { next_cursor: string | null };
+    expect(next_cursor).toBeTruthy();
+    expect(textOf(first)).toContain(next_cursor!);
+    const second = await client.callTool({ name: "list_orders", arguments: { page_size: 5, cursor: next_cursor } });
+    expect(second.isError, textOf(second)).toBeFalsy();
+    const last = await client.callTool({ name: "list_orders", arguments: { customer: "khan", page_size: 50 } });
+    expect((last.structuredContent as { next_cursor: string | null }).next_cursor).toBeNull();
+    expect(textOf(last)).not.toContain("cursor");
+  });
+
   it("each order's total is the sum of its lines", async () => {
     const { orders } = await page({ page_size: 50 });
     for (const order of orders) {

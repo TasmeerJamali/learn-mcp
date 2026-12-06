@@ -297,7 +297,8 @@ export function createServer(caller: Identity): McpServer {
       const { orders, next_cursor } = result.value;
       const lines = orders.map((o) => `- ${o.order_no}, ${o.order_date}, ${o.customer} (${o.city}): ${o.lines} lines, ${o.units} units, total ${o.total.toLocaleString("en-US")}`);
       const heading = orders.length ? `${orders.length} order${orders.length === 1 ? "" : "s"}, newest first:` : "No orders match.";
-      const more = next_cursor ? "\nMore orders match: call list_orders again with the same filters and cursor set to next_cursor." : "";
+      // The cursor goes in the text as well as structuredContent: some clients (claude.ai) show the model only the text.
+      const more = next_cursor ? `\nMore orders match: call list_orders again with the same filters and cursor "${next_cursor}".` : "";
       const filters = { from: from ?? null, to: to ?? null, customer: customer ?? null, product: product ?? null, page_size };
       return { content: [{ type: "text", text: [heading, ...lines].join("\n") + more }], structuredContent: { ...result.value, filters } };
     },

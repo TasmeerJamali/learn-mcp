@@ -160,7 +160,8 @@ npm run deploy
 ## What I checked
 
 - `npm run typecheck`: exit 0.
-- `npm test`: 164 of 164 tests pass, exit 0, against a real Postgres 17 with the same three roles as a Neon branch (a superuser, an owner, `stockroom_app`), started and removed by the test run.
+- `npm test`: 165 of 165 tests pass, exit 0, against a real Postgres 17 with the same three roles as a Neon branch (a superuser, an owner, `stockroom_app`), started and removed by the test run.
+- Dec 7, 2026, found while taking the Claude screenshots: claude.ai shows the model only a tool's text, not its `structuredContent`, so `list_orders` now writes the next page's cursor into the text as well (with a test that fails without it); before that, Claude couldn't page with the cursor and re-ran the first page bigger instead.
 - The data matrix, the query check and the role check (above), plus: `forTenant` (the role, the company, read-only, a 3 s timeout, a dropped connection, a dead address, connections closed, an input error rolling everything back), the new tools (pages cover every order exactly once in order, filters, wildcards, bad cursors, totals that match the spreadsheet, an order saved whole or not at all, at catalog prices, and kept at its price after the catalog changes), and every step 05 test.
 - The seed and the anomaly demo run as an owner without `BYPASSRLS`, under forced row-level security.
 - Planted bugs: twelve, each caught by the check meant to catch it (table above), and the third one missed by the matrix exactly as the README predicts.

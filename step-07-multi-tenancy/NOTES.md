@@ -118,7 +118,8 @@ npm run deploy
 ## What I checked
 
 - `npm run typecheck`: exit 0.
-- `npm test`: 190 of 190 tests pass, exit 0: every earlier test plus `test/tenancy/` (the cross-tenant suite, members and roles, and the tenant module's helpers), against a real Postgres 17 with both tenant databases and Neon's three roles.
+- `npm test`: 191 of 191 tests pass, exit 0: every earlier test plus `test/tenancy/` (the cross-tenant suite, members and roles, and the tenant module's helpers), against a real Postgres 17 with both tenant databases and Neon's three roles.
+- Dec 7, 2026, found while taking the Claude screenshots: claude.ai shows the model only a tool's text, not its `structuredContent`, so `list_orders` now writes the next page's cursor into the text as well (with a test that fails without it); before that, Claude couldn't page with the cursor and re-ran the first page bigger instead.
 - Planted bugs: seven, all caught (above).
 - Live, on both production databases (above), and the role check on all four Neon databases.
 
